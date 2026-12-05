@@ -1010,9 +1010,11 @@
   .vi-send:disabled, .vi-input:disabled { opacity:.52; cursor:not-allowed; }
   @media (max-width:520px) { .vi-launcher { right:16px; bottom:16px; padding:11px 14px; } .vi-panel { right:16px; bottom:76px; } .vi-messages { height:min(310px,47vh); } }
 </style>
+<link rel="stylesheet" href="/assets/v7-accessibility.css">
 <link rel="stylesheet" href="/assets/intelligence.css">
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
 
 <div class="cursor" id="cursor"></div>
 <div class="cursor-ring" id="cursorRing"></div>
@@ -1043,7 +1045,7 @@
     <div class="hero-grid"></div>
     <div class="hero-glow-orb"></div>
   </div>
-  <section class="hero" style="position:relative;z-index:1;">
+  <section class="hero" id="main-content" tabindex="-1" style="position:relative;z-index:1;">
     <div class="hero-tag">
       <span class="tag-pulse"></span>
       Now Live — Built for Resellers
@@ -1078,8 +1080,8 @@
       </div>
       <div class="metric-sep"></div>
       <div>
-        <div class="metric-val">£9.99</div>
-        <div class="metric-label">From / Month</div>
+        <div class="metric-val">£0</div>
+        <div class="metric-label">Free First Check</div>
       </div>
       <div class="metric-sep"></div>
       <div>
