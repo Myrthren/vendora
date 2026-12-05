@@ -62,12 +62,14 @@ const webhookId     = `msg_TEST_${suffix}`;
 const timestamp     = Math.floor(Date.now() / 1000); // seconds — ±300s tolerance
 
 const payload = {
-  action: 'membership.activated',
+  type: 'membership.activated',
+  api_version: 'v1',
+  api_version_date: '2026-10-27-2',
   data: {
     id:       membershipId,
-    user:     { id: `user_TEST_${suffix}`, email: `test+${suffix}@vendora.site` },
-    plan:     { id: PLANS[tier] },
-    product:  { id: PRODUCT_ID },
+    user_id:  `user_TEST_${suffix}`,
+    variant_id: PLANS[tier],
+    product_id: PRODUCT_ID,
     status:   'active',
     metadata: {},   // deliberately empty: must not match a real Discord profile
   },
