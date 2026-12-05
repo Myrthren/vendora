@@ -24,3 +24,7 @@
 @media (max-width:800px) { .flip-check-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:480px) { .flip-check-heading { flex-direction:column; gap:9px; } .flip-check-fields { grid-template-columns:1fr; } .flip-check-numbers { gap:18px; } }
 @media (prefers-reduced-motion:reduce) { .flip-check * { scroll-behavior:auto; transition:none !important; } }
+
+.skip-link { position:fixed; z-index:10001; top:8px; left:8px; transform:translateY(-160%); padding:10px 14px; border-radius:6px; background:#fff; color:#111; font-weight:700; }
+.skip-link:focus { transform:none; }
+.flip-check a:focus-visible, .flip-check button:focus-visible, .skip-link:focus-visible { outline:2px solid #fff; outline-offset:3px; }
