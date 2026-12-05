@@ -1,0 +1,30 @@
+/* Shared readability and keyboard support for the public pages and dashboard. */
+:root { --muted:#aaa; --muted2:rgba(255,255,255,.7); }
+:where(a,button,input,select,textarea,[tabindex]):focus-visible {
+  outline:2px solid #fff; outline-offset:3px;
+}
+.skip-link {
+  position:fixed; z-index:10001; top:8px; left:8px;
+  transform:translateY(-170%); padding:11px 14px;
+  border-radius:6px; background:#fff; color:#111; font-weight:700;
+}
+.skip-link:focus { transform:none; }
+.nav-toggle { min-width:44px; min-height:44px; }
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+}
+@media (max-width:600px) { #dashboard-main.content { padding:22px 16px 48px; } }
+
+.market-context { padding:22px; margin-bottom:18px; border:1px solid rgba(232,33,122,.28); }
+.market-context [hidden] { display:none !important; }
+.market-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:start; gap:14px; margin-bottom:18px; }
+.market-head h2 { font:700 19px 'Syne',sans-serif; margin:0 0 6px; }
+.market-head p,.market-context #market-status,.market-reading p { color:var(--muted); font-size:13px; line-height:1.55; }
+.market-link { color:#ff82b8; font-size:13px; min-height:44px; display:inline-flex; align-items:center; }
+.market-context label { display:block; font-size:13px; font-weight:700; margin-bottom:8px; }
+.market-context select { display:block; width:min(100%,460px); min-height:44px; background:#1b1b1b; color:var(--text); border:1px solid #8b8b8b; border-radius:7px; padding:9px 12px; font:inherit; font-size:16px; }
+.market-context #market-status { margin-top:12px; }
+.market-reading { margin-top:15px; padding:16px; border-radius:8px; background:rgba(255,255,255,.04); }
+.market-reading h3 { font:700 16px 'Syne',sans-serif; margin:0 0 8px; }
+.market-reading strong { color:#fff; font:700 24px 'DM Sans',sans-serif; }
+.market-reading .market-caveat { margin-top:12px; color:#ddd; }
