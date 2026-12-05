@@ -88,6 +88,8 @@ const PAYPAL_SECRET    = process.env.PAYPAL_CLIENT_SECRET;
 const PAYPAL_MODE      = process.env.PAYPAL_MODE || 'live'; // 'sandbox' or 'live'
 // Whop — alternative checkout, runs alongside PayPal. See sql/whop-integration.sql
 const WHOP_API_KEY        = process.env.WHOP_API_KEY;        // server-side API key (checkout sessions)
+const WHOP_ACCOUNT_ID     = process.env.WHOP_ACCOUNT_ID || 'biz_tDgAtGysVSQw4f';
+const WHOP_PRODUCT_ID     = process.env.WHOP_PRODUCT_ID || 'prod_LlNbODGPtxp73';
 const WHOP_WEBHOOK_SECRET = process.env.WHOP_WEBHOOK_SECRET; // "whsec_..." from the Whop dashboard
 // Whop OAuth — lets a marketplace buyer prove which Whop account is theirs, so we can
 // match their purchase to their Discord account without a claim code. App id + secret
@@ -4279,6 +4281,7 @@ app.post('/paypal-webhook', async (req, res) => {
 // A purchase is NEVER dropped just because we can't identify the buyer yet.
 
 const WHOP_API_BASE = 'https://api.whop.com/api/v1';
+const { WHOP_API_VERSION, buildWhopCheckout, parseWhopMembership } = require('./whop-compat');
 const WHOP_SB_HEADERS = () => ({
   apikey: SUPABASE_KEY,
   Authorization: `Bearer ${SUPABASE_KEY}`,
@@ -4339,21 +4342,6 @@ function verifyWhopSignature(rawBody, headers) {
 // Pull the fields we care about out of a membership payload. Whop nests some of
 // these as objects and some as bare ids depending on the event, so each field
 // checks a couple of shapes rather than assuming one.
-function parseWhopMembership(data) {
-  const pick = (...vals) => vals.find(v => typeof v === 'string' && v) || null;
-  const planId = pick(data?.plan?.id, data?.plan_id, data?.plan);
-  return {
-    membership_id: pick(data?.id, data?.membership_id, data?.membership?.id),
-    whop_user_id:  pick(data?.user?.id, data?.user_id, data?.user),
-    whop_email:    pick(data?.user?.email, data?.email),
-    plan_id:       planId,
-    product_id:    pick(data?.product?.id, data?.product_id, data?.access_pass?.id),
-    status:        pick(data?.status, data?.membership?.status),
-    tier:          planId ? (WHOP_PLAN_TIERS[planId] || null) : null,
-    metadata:      data?.metadata || {},
-  };
-}
-
 async function upsertWhopMembership(row) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/whop_memberships?on_conflict=membership_id`, {
     method: 'POST',
@@ -4361,7 +4349,7 @@ async function upsertWhopMembership(row) {
     body: JSON.stringify([{ ...row, updated_at: new Date().toISOString() }]),
   });
   const text = await res.text();
-  if (!res.ok) { console.error('[whop] membership upsert failed:', text); return null; }
+  if (!res.ok) { console.error('[whop] membership upsert failed:', text); throw new Error('membership upsert failed'); }
   return JSON.parse(text || '[]')[0] || null;
 }
 
@@ -4422,7 +4410,7 @@ async function revokeWhopTier(membershipId) {
     subscription_source: null,
     whop_membership_id: null,
   });
-  if (error) { console.error('[whop] revoke failed:', error); return; }
+  if (error) { console.error('[whop] revoke failed:', error); throw new Error('membership revoke failed'); }
   console.log(`[whop] Revoked membership ${membershipId} — rows: ${data?.length || 0}`);
 }
 
@@ -4446,13 +4434,16 @@ app.post('/whop-webhook', async (req, res) => {
   const data  = body?.data || body?.payload || body;
   console.log('[whop] Event:', event);
 
-  // Ack fast. Whop retries on non-2xx, and we've already verified + parsed;
-  // any failure past this point is ours to fix from logs, not worth a retry storm.
-  res.json({ ok: true });
-
+  // Respond only after the membership and entitlement have been persisted.
+  // Whop retries failed deliveries; an early 200 could strand a paying buyer.
   try {
-    const m = parseWhopMembership(data);
-    if (!m.membership_id) { console.warn('[whop] No membership id in payload — ignoring'); return; }
+    if (!String(event || '').startsWith('membership.')) return res.json({ ok: true, ignored: true });
+    const m = parseWhopMembership(data, WHOP_PLAN_TIERS);
+    if (!m.membership_id || !m.product_id || !m.status) return res.status(422).json({ error: 'Incomplete membership event' });
+    if (m.product_id !== WHOP_PRODUCT_ID) {
+      console.warn('[whop] Ignoring membership for another product:', m.product_id);
+      return res.json({ ok: true, ignored: true });
+    }
 
     // Unmapped plan = a plan id env var is wrong or a new plan was added in Whop.
     // Record it anyway so the purchase is recoverable, and shout about it.
@@ -4462,7 +4453,6 @@ app.post('/whop-webhook', async (req, res) => {
 
     const metaDiscordId = typeof m.metadata?.discord_id === 'string' ? m.metadata.discord_id : null;
     const entitled = WHOP_ACTIVE_STATUSES.has(String(m.status || '').toLowerCase());
-    const deactivating = /deactivat|cancel|expire|invalid/i.test(String(event || ''));
 
     // Existing row wins for discord_id — a membership already claimed by a user
     // must never be re-pointed at someone else by a later webhook.
@@ -4470,7 +4460,14 @@ app.post('/whop-webhook', async (req, res) => {
       `${SUPABASE_URL}/rest/v1/whop_memberships?membership_id=eq.${encodeURIComponent(m.membership_id)}&select=*`,
       { headers: WHOP_SB_HEADERS() }
     ).catch(() => null);
-    const existing = existingRes?.ok ? (await existingRes.json())[0] : null;
+    if (!existingRes?.ok) throw new Error('membership lookup failed');
+    const existing = (await existingRes.json())[0] || null;
+    // Deliveries can arrive out of order. Never overwrite a newer membership state.
+    const incomingAt = Date.parse(data?.updated_at || data?.created_at || '');
+    const storedAt = Date.parse(existing?.raw?.updated_at || existing?.raw?.created_at || '');
+    if (Number.isFinite(incomingAt) && Number.isFinite(storedAt) && incomingAt < storedAt) {
+      return res.json({ ok: true, stale: true });
+    }
 
     // Checkout metadata is only trustworthy if it actually resolves to a profile.
     // A stale, hand-made or test checkout link can carry a discord_id that no
@@ -4506,8 +4503,8 @@ app.post('/whop-webhook', async (req, res) => {
       raw:           data,
     });
 
-    if (deactivating || !entitled) { await revokeWhopTier(m.membership_id); return; }
-    if (!m.tier) return; // entitled but we don't know to what — owner must fix the mapping
+    if (!entitled) { await revokeWhopTier(m.membership_id); return res.json({ ok: true }); }
+    if (!m.tier) return res.json({ ok: true, unmapped: true }); // retained for reconciliation
 
     if (!discordId) {
       console.log(`[whop] Membership ${m.membership_id} (${m.tier}) unclaimed — claim code ${stored?.claim_code}`);
@@ -4527,12 +4524,15 @@ app.post('/whop-webhook', async (req, res) => {
             )
         ]});
       }
-      return;
+      return res.json({ ok: true, unclaimed: true });
     }
 
-    await grantWhopTier(discordId, m.membership_id, m.tier);
+    const grant = await grantWhopTier(discordId, m.membership_id, m.tier);
+    if (grant.error) throw new Error('membership grant failed: ' + grant.error);
+    return res.json({ ok: true });
   } catch (e) {
     console.error('[whop] Handler error:', e);
+    return res.status(503).json({ error: 'Membership processing failed' });
   }
 });
 
@@ -4555,20 +4555,16 @@ app.post('/api/whop/checkout', async (req, res) => {
   try {
     const r = await fetch(`${WHOP_API_BASE}/checkout_configurations`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${WHOP_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        plan_id: planId,
-        metadata: { discord_id: discordId, source: 'vendora_dashboard' },
-        redirect_url: DASHBOARD_URL, // land back on the dashboard after paying
-      }),
+      headers: { Authorization: `Bearer ${WHOP_API_KEY}`, 'Content-Type': 'application/json', 'Api-Version-Date': WHOP_API_VERSION },
+      body: JSON.stringify(buildWhopCheckout({ accountId: WHOP_ACCOUNT_ID, planId, discordId, redirectUrl: DASHBOARD_URL })),
     });
     const out = await r.json().catch(() => ({}));
 
     if (!r.ok || !out?.purchase_url) {
-      // Fall back to the bare plan link. The buyer can still pay — they just land
-      // in the claim flow afterwards instead of being matched automatically.
+      // A bare checkout link loses the Discord identity. Do not take payment
+      // when automatic fulfillment cannot be guaranteed.
       console.error('[whop] checkout config failed:', r.status, JSON.stringify(out));
-      return res.json({ url: `https://whop.com/checkout/${planId}`, matched: false });
+      return res.status(502).json({ error: 'Whop checkout is temporarily unavailable' });
     }
 
     const url = out.purchase_url.startsWith('http') ? out.purchase_url : `https://whop.com${out.purchase_url}`;
