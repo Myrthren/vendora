@@ -939,6 +939,7 @@
 <link rel="stylesheet" href="/assets/intelligence.css">
 </head>
 <body>
+<a class="skip-link" href="#dashboard-main">Skip to dashboard content</a>
 
 <!-- Site announcement banner -->
 <div id="site-banner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:linear-gradient(90deg,rgba(232,33,122,0.12),rgba(232,33,122,0.06));border-bottom:1px solid rgba(232,33,122,0.25);padding:10px 20px;align-items:center;justify-content:space-between;gap:12px;">
@@ -1200,7 +1201,7 @@
     <button type="button" onclick="retryApiHealth(this)">Retry</button>
   </div>
 
-  <div class="content">
+  <div class="content" id="dashboard-main" tabindex="-1">
 
     <!-- ── OVERVIEW ── -->
     <div class="section active" id="section-overview">
