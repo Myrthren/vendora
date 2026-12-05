@@ -6,6 +6,7 @@
 <link rel="apple-touch-icon" href="favicon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Vendora — Dashboard</title>
+<link rel="stylesheet" href="/assets/flip-check.css">
 <meta name="description" content="Vendora reseller dashboard — listings, analytics, AI tools, and platform integrations.">
 <meta name="theme-color" content="#e8217a">
 <link rel="canonical" href="https://vendora.site/vendora-dashboard">
@@ -938,6 +939,7 @@
 <link rel="stylesheet" href="/assets/intelligence.css">
 </head>
 <body>
+<a class="skip-link" href="#dashboard-main">Skip to dashboard content</a>
 
 <!-- Site announcement banner -->
 <div id="site-banner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:linear-gradient(90deg,rgba(232,33,122,0.12),rgba(232,33,122,0.06));border-bottom:1px solid rgba(232,33,122,0.25);padding:10px 20px;align-items:center;justify-content:space-between;gap:12px;">
@@ -1199,7 +1201,7 @@
     <button type="button" onclick="retryApiHealth(this)">Retry</button>
   </div>
 
-  <div class="content">
+  <div class="content" id="dashboard-main" tabindex="-1">
 
     <!-- ── OVERVIEW ── -->
     <div class="section active" id="section-overview">
@@ -1207,6 +1209,38 @@
         <div class="page-eyebrow">Overview</div>
         <div class="page-title">Your Edge Today</div>
         <div class="page-sub">Profit, listings and what to do next — at a glance.</div>
+      </div>
+
+      <div class="card flip-check" id="free-flip-check">
+        <div class="flip-check-heading">
+          <div>
+            <h2>Check your first flip</h2>
+            <p>Enter your own costs and expected selling price. See your potential profit before you buy.</p>
+          </div>
+          <span class="flip-check-tag">Free · no payment details</span>
+        </div>
+        <form id="flip-check-form">
+          <div class="flip-check-fields">
+            <label for="flip-check-buy">Item cost (£)<input id="flip-check-buy" name="buy" type="number" min="0" step="0.01" inputmode="decimal" placeholder="20.00" required></label>
+            <label for="flip-check-shipping">Shipping and packaging (£)<input id="flip-check-shipping" name="shipping" type="number" min="0" step="0.01" inputmode="decimal" value="0" required></label>
+            <label for="flip-check-fees">Selling fees (£)<input id="flip-check-fees" name="fees" type="number" min="0" step="0.01" inputmode="decimal" value="0" required></label>
+            <label for="flip-check-sell">Expected selling price (£)<input id="flip-check-sell" name="sell" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="40.00" required></label>
+          </div>
+          <div class="flip-check-actions">
+            <button class="btn btn-pink" type="submit">Calculate potential profit</button>
+            <p class="flip-check-note">Uses your estimates. No market prices or sold data are fetched.</p>
+          </div>
+          <p id="flip-check-error" class="flip-check-error" role="alert"></p>
+        </form>
+        <div id="flip-check-result" class="flip-check-result" role="status" aria-live="polite">
+          <div id="flip-check-summary">Potential profit based on your figures.</div>
+          <div class="flip-check-numbers">
+            <div><span>Potential profit</span><strong id="flip-check-profit">—</strong></div>
+            <div><span>Total cost</span><strong id="flip-check-cost">—</strong></div>
+            <div><span>Return on cost</span><strong id="flip-check-roi">—</strong></div>
+          </div>
+          <p class="flip-check-note">Ready for live sourcing and listing tools? <button class="btn btn-ghost btn-sm" type="button" onclick="showSection('subscription',document.querySelector('.nav-item[onclick*=subscription]'))">Explore plans</button></p>
+        </div>
       </div>
 
       <div class="ov-grid">
@@ -1236,10 +1270,10 @@
       <div class="card" style="margin-bottom:14px;border-color:rgba(232,33,122,0.28);background:linear-gradient(135deg,rgba(232,33,122,0.09),rgba(232,33,122,0.015));">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px;">
           <div>
-            <div class="card-title" style="margin-bottom:5px;color:var(--pink);">Start here — get value in your first session</div>
-            <div style="font-size:12px;color:var(--muted2);line-height:1.55;max-width:560px;">Vendora is currently built around a Vinted-first workflow: improve a listing, track a live item, then connect your account when you want inventory tools.</div>
+            <div class="card-title" style="margin-bottom:5px;color:var(--pink);">Next steps — unlock more with a plan</div>
+            <div style="font-size:12px;color:var(--muted2);line-height:1.55;max-width:560px;">Your free flip check works now. Paid plans add listing analysis, live tracking and connected inventory.</div>
           </div>
-          <span style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--pink);border:1px solid rgba(232,33,122,0.35);border-radius:999px;padding:5px 8px;white-space:nowrap;">3-step setup</span>
+          <span style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--pink);border:1px solid rgba(232,33,122,0.35);border-radius:999px;padding:5px 8px;white-space:nowrap;">With a plan</span>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
           <button class="ov-action" style="text-align:left;background:rgba(255,255,255,0.025);border:1px solid var(--border-dim);border-radius:6px;padding:12px;cursor:pointer;color:var(--text);font:inherit;" onclick="showSection('listing-optimiser', document.getElementById('optimiser-nav-item'))"><span style="color:var(--pink);font-weight:700;">1. Improve a listing</span><br><span style="font-size:11px;color:var(--muted2);">Get a sharper title, description and pricing angle.</span></button>
@@ -1349,7 +1383,7 @@
       <div class="page-header">
         <div class="page-eyebrow">Subscription</div>
         <div class="page-title">Your Plan</div>
-        <div class="page-sub">Managed via PayPal. Changes take effect immediately. No refunds.</div>
+        <div class="page-sub">Your plan can be billed through PayPal or Whop. Check your payment provider for billing details.</div>
       </div>
 
       <!-- Discord server notice -->
@@ -3408,7 +3442,7 @@
   const OWNER_ID = '731207920007643167';
 
   const TIER = {
-    none:  { label:'No Plan',  price:'—',              limit:'—',       color:'var(--muted)'  },
+    none:  { label:'Free',     price:'£0',             limit:'Flip Check', color:'var(--muted)'  },
     basic: { label:'Basic',    price:'£9.99 / month',  limit:'of 5/day',  color:'var(--blue)'   },
     pro:   { label:'Pro',      price:'£24.99 / month', limit:'of 50/day', color:'var(--pink)'   },
     elite: { label:'Elite',    price:'£49.99 / month', limit:'Unlimited', color:'var(--gold)'   },
@@ -8859,5 +8893,6 @@
   <div class="mi-footer"><small>AI can make mistakes. Keep passwords and tokens out of chat.</small><button id="mi-contact" class="mi-link" type="button">Contact support</button></div>
 </aside>
 <script src="/assets/member-intelligence.js" defer></script>
+<script src="/assets/flip-check.js" defer></script>
 </body>
 </html>
