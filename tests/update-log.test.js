@@ -51,3 +51,30 @@ test('only compare statuses with the tracked commit behind the head are reachabl
   assert.equal(log.reachableCompareStatus('behind'), false);
 });
 
+
+test('accepts empty successful PostgREST bodies', async () => {
+  const store = log.createStore({ url: 'https://example.supabase.co', key: 'test-key', request: async () => new Response('', { status: 201 }) });
+  await assert.doesNotReject(store.addCommit({ batch_id: 'b', sha: 'a', message: 'fix: retry', committed_at: new Date().toISOString() }));
+});
+
+test('releases a failed delivery so GitHub redelivery can retry', async () => {
+  let failures = 1;
+  let released = 0;
+  const store = {
+    claimDelivery: async () => true,
+    releaseDelivery: async () => { released++; },
+    openBatch: async () => null,
+    createBatch: async row => ({ ...row, id: 'batch-1' }),
+    addCommit: async () => { if (failures--) throw new Error('temporary storage failure'); },
+  };
+  const secret = 'test-secret';
+  const raw = Buffer.from(JSON.stringify({ ref: 'refs/heads/main', before: 'a', after: 'b', commits: [{ id: 'b', message: 'feat!: launch Vendora v7', timestamp: new Date().toISOString() }] }));
+  const headers = {
+    'x-github-event': 'push', 'x-github-delivery': 'delivery-1',
+    'x-hub-signature-256': 'sha256=' + crypto.createHmac('sha256', secret).update(raw).digest('hex'),
+  };
+  const release = log.createReleaseLog({ store, client: { isReady: () => true }, config: { secret, channelId: 'channel-1', initialVersion: '6.183.0', branch: 'main', windowHours: 4 } });
+  await assert.rejects(release.receive(raw, headers), /temporary storage failure/);
+  assert.equal(released, 1);
+  assert.equal((await release.receive(raw, headers)).status, 202);
+});
