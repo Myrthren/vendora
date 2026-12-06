@@ -124,12 +124,16 @@ function createStore({ url, key, request = fetch }) {
     if (!key) throw new Error('Release-log storage is not configured.');
     const response = await request(path, { ...options, headers: { ...headers(), ...(options.headers || {}) }, signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error(`Release-log storage failed (${response.status}).`);
-    return response.status === 204 ? null : response.json();
+    const body = await response.text();
+    return body ? JSON.parse(body) : null;
   }
   return {
     async claimDelivery(id) {
       const rows = await call(table('release_log_deliveries'), { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=representation' }, body: JSON.stringify({ delivery_id: id, expires_at: new Date(Date.now() + 90 * DAY).toISOString() }) });
       return Array.isArray(rows) && rows.length === 1;
+    },
+    async releaseDelivery(id) {
+      await call(table('release_log_deliveries', `?delivery_id=eq.${encodeURIComponent(id)}`), { method: 'DELETE' });
     },
     async purgeExpiredDeliveries() {
       await call(table('release_log_deliveries', `?expires_at=lt.${encodeURIComponent(new Date().toISOString())}`), { method: 'DELETE' });
@@ -255,6 +259,7 @@ function createReleaseLog({ store, client, config, request = fetch, now = () => 
     const delivery = headers['x-github-delivery'];
     if (!delivery) return { status: 400, body: { error: 'Missing GitHub delivery ID.' } };
     if (!await store.claimDelivery(delivery)) return { status: 202, body: { duplicate: true } };
+    try {
     let payload;
     try { payload = JSON.parse(raw.toString('utf8')); } catch { return { status: 400, body: { error: 'Invalid JSON.' } }; }
     const branch = String(payload.ref || '').replace(/^refs\/heads\//, '');
@@ -280,6 +285,11 @@ function createReleaseLog({ store, client, config, request = fetch, now = () => 
       await store.addCommit({ batch_id: batch.id, sha: commit.id, message: commit.message, committed_at: commit.timestamp || now().toISOString(), author_name: commit.author?.name || null });
     }
     return { status: 202, body: { accepted: true, closesAt: batch.window_closes_at } };
+    } catch (error) {
+      // A failed delivery must remain replayable through GitHub's redelivery UI.
+      await store.releaseDelivery(delivery).catch(cleanupError => logger.error('[update-log] Delivery cleanup failed:', cleanupError.message));
+      throw error;
+    }
   }
 
   async function flush() {
