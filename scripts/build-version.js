@@ -18,8 +18,8 @@ const MAJOR = 7;
 const MINOR = 0;
 // Set to the git commit count at the time MAJOR.MINOR was set.
 // Every commit after this baseline adds 1 to the displayed minor version.
-// v7.0 release commit count (squash merge of release/v7-0): 292
-const BASELINE_COMMIT_COUNT = 292;
+// v7.0 rollout baseline includes the release-log hotfix commit: 293
+const BASELINE_COMMIT_COUNT = 293;
 // ─────────────────────────────────────────────────────────────────────────────
 
 function sh(cmd, fallback = '') {
