@@ -258,12 +258,20 @@ function createReleaseLog({ store, client, config, request = fetch, now = () => 
     if (!validSignature(raw, headers['x-hub-signature-256'], config.secret)) return { status: 401, body: { error: 'Invalid GitHub signature.' } };
     const delivery = headers['x-github-delivery'];
     if (!delivery) return { status: 400, body: { error: 'Missing GitHub delivery ID.' } };
-    if (!await store.claimDelivery(delivery)) return { status: 202, body: { duplicate: true } };
+    const claimed = await store.claimDelivery(delivery);
     try {
     let payload;
     try { payload = JSON.parse(raw.toString('utf8')); } catch { return { status: 400, body: { error: 'Invalid JSON.' } }; }
     const branch = String(payload.ref || '').replace(/^refs\/heads\//, '');
     if (branch !== config.branch || payload.deleted) return { status: 202, body: { ignored: 'branch' } };
+    if (!claimed) {
+      // A prior attempt can claim an ID, then fail before storing its commits.
+      // Reprocess those missing commits when GitHub redelivers the same ID.
+      const commits = (payload.commits || []).filter(commit => !revertTarget(commit.message));
+      if (!commits.length || (await Promise.all(commits.map(commit => store.batchesWithCommit(commit.id)))).every(rows => rows.length)) {
+        return { status: 202, body: { duplicate: true } };
+      }
+    }
     if (payload.forced) await reconcileForcePush(branch, payload.after);
     let batch = await store.openBatch(branch);
     if (!batch) {
