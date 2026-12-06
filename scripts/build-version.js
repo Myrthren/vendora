@@ -6,20 +6,20 @@
 //   • From v6.2 onwards: vMAJOR.MINOR   (two-part, MINOR auto-increments per commit,
 //     giving v6.2 → v6.3 → v6.4 … i.e. +0.1 per release, not +0.01)
 //
-// To release v6.2: set MAJOR=6, MINOR=2, set BASELINE_COMMIT_COUNT to current
-// git rev-list count. Each subsequent push will show v6.3, v6.4, etc.
+// To release v7.0: set MAJOR=7, MINOR=0, set BASELINE_COMMIT_COUNT to current
+// git rev-list count. Each subsequent push will show v7.1, v7.2, etc.
 
 const { execSync } = require('child_process');
 const { writeFileSync } = require('fs');
 const { join } = require('path');
 
 // ── Bump these manually when making a major/minor version jump ────────────────
-const MAJOR = 6;
-const MINOR = 2;
+const MAJOR = 7;
+const MINOR = 0;
 // Set to the git commit count at the time MAJOR.MINOR was set.
 // Every commit after this baseline adds 1 to the displayed minor version.
-// Current count at v6.2 baseline: 110
-const BASELINE_COMMIT_COUNT = 110;
+// v7.0 release commit count (squash merge of release/v7-0): 292
+const BASELINE_COMMIT_COUNT = 292;
 // ─────────────────────────────────────────────────────────────────────────────
 
 function sh(cmd, fallback = '') {
