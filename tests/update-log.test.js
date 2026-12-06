@@ -78,3 +78,23 @@ test('releases a failed delivery so GitHub redelivery can retry', async () => {
   assert.equal(released, 1);
   assert.equal((await release.receive(raw, headers)).status, 202);
 });
+
+test('replays a claimed delivery if its commit was never recorded', async () => {
+  let added = 0;
+  const store = {
+    claimDelivery: async () => false,
+    batchesWithCommit: async () => [],
+    openBatch: async () => null,
+    createBatch: async row => ({ ...row, id: 'batch-1' }),
+    addCommit: async () => { added++; },
+  };
+  const secret = 'test-secret';
+  const raw = Buffer.from(JSON.stringify({ ref: 'refs/heads/main', before: 'a', after: 'b', commits: [{ id: 'b', message: 'feat!: launch Vendora v7', timestamp: new Date().toISOString() }] }));
+  const headers = {
+    'x-github-event': 'push', 'x-github-delivery': 'delivery-1',
+    'x-hub-signature-256': 'sha256=' + crypto.createHmac('sha256', secret).update(raw).digest('hex'),
+  };
+  const release = log.createReleaseLog({ store, client: { isReady: () => true }, config: { secret, channelId: 'channel-1', initialVersion: '6.183.0', branch: 'main', windowHours: 4 } });
+  assert.equal((await release.receive(raw, headers)).body.accepted, true);
+  assert.equal(added, 1);
+});
